@@ -482,6 +482,45 @@
   .on-target-row:last-child{ border-bottom:none; }
   .on-target-row i{ width:7px;height:7px;border-radius:50%; background:var(--grass); display:inline-block; flex-shrink:0; }
 
+  .client-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 20px; margin-bottom:14px;
+  }
+  .client-card .client-head{
+    display:flex; align-items:center; gap:10px; cursor:pointer; user-select:none;
+  }
+  .client-card .client-head h3{
+    font-family:'Oswald'; font-weight:500; text-transform:uppercase; letter-spacing:.02em;
+    font-size:16px; margin:0; color:var(--text);
+  }
+  .client-card .client-count{
+    font-family:'JetBrains Mono'; font-size:11px; color:var(--text-dim);
+  }
+  .client-card .client-toggle{
+    margin-left:auto; color:var(--text-faint); font-family:'JetBrains Mono'; font-size:11px;
+  }
+  .client-card .client-remove{
+    background:transparent; border:1px solid var(--line); color:var(--text-faint);
+    border-radius:6px; padding:5px 10px; font-size:11px; cursor:pointer; font-family:'JetBrains Mono';
+  }
+  .client-card .client-remove:hover{ border-color:var(--stitch); color:var(--stitch); }
+  .client-swings{ margin-top:14px; display:none; }
+  .client-swings.open{ display:block; }
+  .client-swing-row{
+    padding:11px 0; border-top:1px solid var(--line);
+  }
+  .client-swing-row:first-child{ border-top:none; }
+  .client-swing-row .csr-top{
+    display:flex; align-items:center; gap:10px;
+  }
+  .client-swing-row .csr-date{
+    font-family:'JetBrains Mono'; font-size:11px; color:var(--text-faint);
+  }
+  .client-swing-row .csr-stats{
+    display:flex; gap:12px; flex-wrap:wrap; margin-top:5px;
+    font-family:'JetBrains Mono'; font-size:11px; color:var(--text-dim);
+  }
+
   footer{
     max-width:1180px; margin:0 auto; padding:0 32px 60px;
     color:var(--text-faint); font-size:11.5px; line-height:1.6;
@@ -500,6 +539,7 @@
   <div class="seg" id="mainTabs">
     <button data-tab="analyze" class="active">Analyze</button>
     <button data-tab="baseline">Baseline</button>
+    <button data-tab="clients">Clients</button>
     <button data-tab="drills">Drills</button>
   </div>
 </div>
@@ -594,7 +634,14 @@
   <div class="section-head" style="margin-top:8px;"><span class="num">B</span><h2>MLB Baseline</h2><span class="note" id="baselineCount">0 swings logged</span></div>
   <div class="sub" style="margin:-8px 0 20px; max-width:680px;">Analyze a swing in the Analyze tab, then add it here. Every number below is a running average across everything you've logged — build this out with your 10 MLB clips first, then compare high schoolers against it.</div>
 
-  <button class="btn ghost" id="manualEntryToggle" style="width:auto;height:auto;padding:9px 16px; margin-bottom:20px;">Manually Input Baseline Metrics</button>
+  <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+    <button class="btn ghost" id="manualEntryToggle" style="width:auto;height:auto;padding:9px 16px;">Manually Input Baseline Metrics</button>
+    <button class="btn ghost" id="exportBaselineBtn" style="width:auto;height:auto;padding:9px 16px;">Export Backup (Baseline + Clients)</button>
+    <button class="btn ghost" id="importBaselineBtn" style="width:auto;height:auto;padding:9px 16px;">Import Backup</button>
+    <input type="file" id="importBaselineFile" accept=".json,application/json" style="display:none;">
+    <span class="confirm" id="exportBaselineConfirm">Downloaded ✓</span>
+    <span class="confirm" id="importBaselineConfirm">Imported ✓</span>
+  </div>
 
   <div id="manualEntryForm" class="chart-card" style="display:none; margin-bottom:26px;">
     <div class="label">Manual Entry</div>
@@ -634,6 +681,23 @@
     <div class="chart-card">
       <div id="baselineList"></div>
     </div>
+  </div>
+
+</div>
+
+<div id="clientsTab" style="display:none;">
+
+  <div class="section-head" style="margin-top:8px;"><span class="num">C</span><h2>Client Swings</h2><span class="note" id="clientsCount">0 swings logged</span></div>
+  <div class="sub" style="margin:-8px 0 20px; max-width:680px;">Every swing here is kept individually per client — nothing gets averaged. Analyze a swing in the Analyze tab, then use "Save to Client Swings" and give it a client's name.</div>
+
+  <div id="clientsEmpty" class="upload-zone" style="cursor:default;">
+    <h3>No client swings saved yet</h3>
+    <p>Analyze a swing, then use "Save to Client Swings" at the top of its results.</p>
+  </div>
+
+  <div id="clientsContent" style="display:none;">
+    <input type="text" id="clientSearchInput" placeholder="Search clients…" class="manual-grid" style="display:block; width:100%; max-width:360px; margin-bottom:22px; background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:10px 12px; font-family:'Inter'; font-size:13px;">
+    <div id="clientsList"></div>
   </div>
 
 </div>
@@ -1638,6 +1702,12 @@ function renderDashboard(m, fmt){
       <span class="confirm" id="addToBaselineConfirm">Added ✓</span>
     </div>
 
+    <div class="add-baseline-bar" style="margin-top:10px;">
+      <input type="text" id="clientNameInput" placeholder="Client name" />
+      <button class="btn" id="saveToClientBtn">Save to Client Swings</button>
+      <span class="confirm" id="saveToClientConfirm">Saved ✓</span>
+    </div>
+
     <div id="comparisonPanel"></div>
 
     <div class="section-head" style="margin-top:28px;"><span class="num">01</span><h2>Hip–Shoulder Separation</h2><span class="note">at foot plant</span></div>
@@ -1683,6 +1753,7 @@ function renderDashboard(m, fmt){
 
   document.getElementById('addToBaselineBtn').addEventListener('click', addCurrentToBaseline);
   document.getElementById('compareToBaselineBtn').addEventListener('click', compareToBaseline);
+  document.getElementById('saveToClientBtn').addEventListener('click', saveCurrentToClient);
 
   dashboard.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
@@ -1700,6 +1771,98 @@ function saveBaselineArr(arr){
   try{ localStorage.setItem(BASELINE_KEY, JSON.stringify(arr)); }
   catch(e){ console.warn('Could not save baseline (storage unavailable):', e); }
 }
+
+// ---------- backup (export/import) ----------
+// Browser storage tied to a bookmarked local file is genuinely fragile —
+// it can reset if the file gets re-downloaded, moved, or renamed. This is a
+// real backup that lives outside the browser entirely: a plain JSON file
+// you control, that covers both Baseline and Client Swings in one file,
+// that can be reloaded into any copy of this app on any device.
+document.getElementById('exportBaselineBtn').addEventListener('click', ()=>{
+  const baseline = loadBaseline();
+  const clients = loadClients();
+  const payload = {
+    app: 'swing-lab-backup',
+    exportedAt: new Date().toISOString(),
+    baselineCount: baseline.length,
+    clientCount: clients.length,
+    baseline,
+    clients
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `swing-lab-backup-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  const confirm = document.getElementById('exportBaselineConfirm');
+  confirm.classList.add('show');
+  setTimeout(()=>confirm.classList.remove('show'), 1800);
+});
+
+document.getElementById('importBaselineBtn').addEventListener('click', ()=>{
+  document.getElementById('importBaselineFile').click();
+});
+document.getElementById('importBaselineFile').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+
+    // supports the new combined format, and the older baseline-only export
+    const incomingBaseline = Array.isArray(parsed.baseline) ? parsed.baseline
+      : (Array.isArray(parsed.entries) ? parsed.entries // old format
+      : (Array.isArray(parsed) ? parsed : []));
+    const incomingClients = Array.isArray(parsed.clients) ? parsed.clients : [];
+
+    if(incomingBaseline.length === 0 && incomingClients.length === 0){
+      throw new Error('Not a recognized backup file');
+    }
+
+    const existingBaseline = loadBaseline();
+    const existingBaselineTs = new Set(existingBaseline.map(e=>e.ts));
+    const mergedBaseline = existingBaseline.slice();
+    let addedBaseline = 0;
+    incomingBaseline.forEach(entry=>{
+      if(entry && typeof entry === 'object' && !existingBaselineTs.has(entry.ts)){
+        mergedBaseline.push(entry);
+        existingBaselineTs.add(entry.ts);
+        addedBaseline++;
+      }
+    });
+    saveBaselineArr(mergedBaseline);
+
+    const existingClients = loadClients();
+    const existingClientsTs = new Set(existingClients.map(e=>e.ts));
+    const mergedClients = existingClients.slice();
+    let addedClients = 0;
+    incomingClients.forEach(entry=>{
+      if(entry && typeof entry === 'object' && !existingClientsTs.has(entry.ts)){
+        mergedClients.push(entry);
+        existingClientsTs.add(entry.ts);
+        addedClients++;
+      }
+    });
+    saveClientsArr(mergedClients);
+
+    renderBaselineTab();
+    renderClientsTab();
+
+    const confirm = document.getElementById('importBaselineConfirm');
+    confirm.textContent = `Imported ${addedBaseline} baseline, ${addedClients} client swing${addedClients===1?'':'s'} ✓`;
+    confirm.classList.add('show');
+    setTimeout(()=>confirm.classList.remove('show'), 2600);
+  }catch(err){
+    console.error('Backup import failed:', err);
+    alert("Couldn't read that file — make sure it's a backup exported from Swing Lab.");
+  }
+  e.target.value = '';
+});
 
 function addCurrentToBaseline(){
   if(!lastMetrics) return;
@@ -1728,6 +1891,166 @@ function addCurrentToBaseline(){
   setTimeout(()=>confirm.classList.remove('show'), 1800);
   renderBaselineTab();
 }
+
+// ---------- Client Swings ----------
+// Same idea as baseline entries, but kept individual per client rather than
+// averaged — this is for tracking one player's swing over time, not
+// building a reference population.
+const CLIENT_KEY = 'swinglab_clients_v1';
+function loadClients(){
+  try{ return JSON.parse(localStorage.getItem(CLIENT_KEY) || '[]'); }
+  catch(e){ return []; }
+}
+function saveClientsArr(arr){
+  try{ localStorage.setItem(CLIENT_KEY, JSON.stringify(arr)); }
+  catch(e){ console.warn('Could not save client swings (storage unavailable):', e); }
+}
+
+function saveCurrentToClient(){
+  if(!lastMetrics) return;
+  const input = document.getElementById('clientNameInput');
+  const client = (input.value || '').trim();
+  if(!client){
+    input.focus();
+    return;
+  }
+  const entry = {
+    client,
+    ts: Date.now(),
+    sepAtFP: lastMetrics.sepAtFP,
+    pelvisPct: lastMetrics.segments[0].pct,
+    torsoPct: lastMetrics.segments[1].pct,
+    inOrder: lastMetrics.inOrder,
+    poc: lastMetrics.poc,
+    strideLen: lastMetrics.strideLen,
+    comTravel: lastMetrics.comTravel,
+    spineTiltContact: lastMetrics.spineTiltContact,
+    frontKneeContact: lastMetrics.frontKneeContact,
+    headDrift: lastMetrics.headDrift
+  };
+  const arr = loadClients();
+  arr.push(entry);
+  saveClientsArr(arr);
+  input.value = '';
+  const confirm = document.getElementById('saveToClientConfirm');
+  confirm.classList.add('show');
+  setTimeout(()=>confirm.classList.remove('show'), 1800);
+  renderClientsTab();
+}
+
+function removeClientSwing(ts){
+  const arr = loadClients().filter(e=>e.ts !== ts);
+  saveClientsArr(arr);
+  renderClientsTab();
+}
+
+function removeClient(clientName){
+  if(!confirm(`Remove all logged swings for "${clientName}"? This can't be undone.`)) return;
+  const arr = loadClients().filter(e=>e.client !== clientName);
+  saveClientsArr(arr);
+  renderClientsTab();
+}
+
+let clientOpenState = {}; // remembers which client cards are expanded
+
+function renderClientsTab(){
+  const arr = loadClients();
+  const empty = document.getElementById('clientsEmpty');
+  const content = document.getElementById('clientsContent');
+  document.getElementById('clientsCount').textContent = `${arr.length} swing${arr.length===1?'':'s'} logged`;
+
+  if(arr.length === 0){
+    empty.style.display = 'block';
+    content.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  content.style.display = 'block';
+
+  const fmt = (v,d=1)=> Number.isFinite(v) ? v.toFixed(d) : '—';
+  const filterText = (document.getElementById('clientSearchInput').value || '').trim().toLowerCase();
+
+  // group by client name (case/whitespace-insensitive)
+  const groups = {};
+  arr.forEach(e=>{
+    const key = (e.client || 'Unnamed').trim();
+    if(!groups[key]) groups[key] = [];
+    groups[key].push(e);
+  });
+
+  const names = Object.keys(groups)
+    .filter(n => !filterText || n.toLowerCase().includes(filterText))
+    .sort((a,b)=>{
+      const latestA = Math.max(...groups[a].map(e=>e.ts));
+      const latestB = Math.max(...groups[b].map(e=>e.ts));
+      return latestB - latestA; // most recently active client first
+    });
+
+  if(names.length === 0){
+    document.getElementById('clientsList').innerHTML = `<div class="chart-card"><div class="sub">No clients match "${escapeHtml(filterText)}".</div></div>`;
+    return;
+  }
+
+  document.getElementById('clientsList').innerHTML = names.map(name=>{
+    const swings = [...groups[name]].sort((a,b)=>b.ts-a.ts);
+    const isOpen = clientOpenState[name] !== false; // default open
+    const rows = swings.map(e=>`
+      <div class="client-swing-row">
+        <div class="csr-top">
+          <span class="csr-date">${new Date(e.ts).toLocaleDateString()} · ${new Date(e.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+          <button class="remove-btn" data-remove-swing="${e.ts}" title="Remove this swing" style="margin-left:auto;">✕</button>
+        </div>
+        <div class="csr-stats">
+          <span>Sep ${fmt(e.sepAtFP,0)}°</span>
+          <span>Stride ${fmt(e.strideLen,1)}% ht</span>
+          <span>COM ${fmt(e.comTravel,1)}% ht</span>
+          <span>POC ${fmt(Math.abs(e.poc),0)}% ht</span>
+          <span>Spine ${fmt(e.spineTiltContact,0)}°</span>
+          <span>Knee ${fmt(e.frontKneeContact,0)}°</span>
+          <span>Head ${fmt(e.headDrift,1)}% ht</span>
+          <span>${e.inOrder===true?'Sequenced ✓':e.inOrder===false?'Out of sequence':''}</span>
+        </div>
+      </div>
+    `).join('');
+
+    return `
+      <div class="client-card">
+        <div class="client-head" data-client-toggle="${escapeHtml(name)}">
+          <h3>${escapeHtml(name)}</h3>
+          <span class="client-count">${swings.length} swing${swings.length===1?'':'s'}</span>
+          <span class="client-toggle">${isOpen ? '▾ collapse' : '▸ expand'}</span>
+          <button class="client-remove" data-remove-client="${escapeHtml(name)}">Remove client</button>
+        </div>
+        <div class="client-swings ${isOpen?'open':''}">
+          ${rows}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-client-toggle]').forEach(el=>{
+    el.addEventListener('click', (e)=>{
+      if(e.target.closest('.client-remove')) return;
+      const name = el.dataset.clientToggle;
+      clientOpenState[name] = !(clientOpenState[name] !== false);
+      renderClientsTab();
+    });
+  });
+  document.querySelectorAll('[data-remove-client]').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      removeClient(btn.dataset.removeClient);
+    });
+  });
+  document.querySelectorAll('[data-remove-swing]').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      removeClientSwing(Number(btn.dataset.removeSwing));
+    });
+  });
+}
+
+document.getElementById('clientSearchInput').addEventListener('input', renderClientsTab);
 
 // ---------- manual baseline entry ----------
 const manualEntryToggle = document.getElementById('manualEntryToggle');
@@ -2160,13 +2483,16 @@ document.getElementById('mainTabs').querySelectorAll('button').forEach(btn=>{
     const tab = btn.dataset.tab;
     document.getElementById('analyzeTab').style.display = tab==='analyze' ? 'block' : 'none';
     document.getElementById('baselineTab').style.display = tab==='baseline' ? 'block' : 'none';
+    document.getElementById('clientsTab').style.display = tab==='clients' ? 'block' : 'none';
     document.getElementById('drillsTab').style.display = tab==='drills' ? 'block' : 'none';
     if(tab === 'baseline') renderBaselineTab();
+    if(tab === 'clients') renderClientsTab();
     if(tab === 'drills') renderDrillsTab();
   });
 });
 
 renderBaselineTab();
+renderClientsTab();
 
 </script>
 </body>
